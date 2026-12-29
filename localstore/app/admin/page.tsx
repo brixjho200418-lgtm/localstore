@@ -1,0 +1,10 @@
+ "use client";
+import { useEffect, useState } from "react";
+import Header from "@/components/Header";
+import { getSupabase } from "@/lib/supabase";
+type Stats={users:number;stores:number;products:number;orders:number};
+export default function Admin(){
+ const [stats,setStats]=useState<Stats|null>(null),[message,setMessage]=useState("Checking administrator access…");
+ useEffect(()=>{(async()=>{try{const sb=getSupabase();const {data:{user}}=await sb.auth.getUser();if(!user){setMessage("Sign in with an administrator account to access this dashboard.");return;}const {data:profile,error:pErr}=await sb.from("profiles").select("role").eq("id",user.id).single();if(pErr||profile?.role!=="admin"){setMessage("Access denied. This area is restricted to LocalStore administrators.");return;}const [u,s,pr,o]=await Promise.all([sb.from("profiles").select("id",{count:"exact",head:true}),sb.from("stores").select("id",{count:"exact",head:true}),sb.from("products").select("id",{count:"exact",head:true}),sb.from("orders").select("id",{count:"exact",head:true})]);setStats({users:u.count??0,stores:s.count??0,products:pr.count??0,orders:o.count??0});setMessage("Administrator access verified.");}catch(e){setMessage(e instanceof Error?e.message:"Unable to load admin dashboard.");}})();},[]);
+ return <><Header/><main className="shell"><section className="panel"><h1>LocalStore Admin</h1><p className="muted">Marketplace operations and platform oversight.</p><div className="notice">{message}</div>{stats&&<><div className="stats">{Object.entries(stats).map(([k,v])=><div className="stat" key={k}><span className="muted">{k[0].toUpperCase()+k.slice(1)}</span><strong>{v.toLocaleString()}</strong></div>)}</div><h2 style={{marginTop:28}}>Administration modules</h2><ul><li>User and seller management</li><li>Product moderation and reports</li><li>Order monitoring</li><li>Payment reconciliation and seller settlements</li><li>Audit logs and platform settings</li></ul><p className="muted">Sensitive actions and detailed management screens will be added in subsequent releases.</p></>}</section></main></>;
+}
